@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+
+# Local AI Models (Large files)
+models/
+
+# Database (Local state)
+*.duckdb
+*.duckdb.wal
+
+# Configuration (Local settings)
+app_config.json
+.env
+
+# Virtual Environment
+venv/
+env/
+.venv/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Temporary files
+tmp/
+temp/
+*_temp.wav
+transcription_*.txt

@@ -1,0 +1,30 @@
+streamlit>=1.28.0
+langchain-community>=0.0.10
+langchain
+
+# Machine Learning & AI
+torch>=2.0.0
+transformers>=4.34.0
+torchaudio
+
+# Data Processing
+pandas>=2.1.1
+openpyxl
+duckdb
+
+# Document Processing
+python-docx>=1.0.1
+PyPDF2>=3.0.1
+docx
+
+# Audio & Video Processing
+pydub>=0.25.1
+librosa>=0.10.1
+soundfile>=0.12.1
+youtube-dl
+pytube
+youtube-transcript-api
+
+# API & Configuration
+python-dotenv>=1.0.0
+requests>=2.31.0
