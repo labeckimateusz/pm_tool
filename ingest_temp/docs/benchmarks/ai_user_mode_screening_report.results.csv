@@ -1,0 +1,17 @@
+model,max_tokens,context_window,similarity_top_k,avg_s,pass_rate,error_rate,sample_answer,p95_s
+qwen2.5-coder:3b-instruct,128,1024,3,15.590562527002476,1.0,0.0,"Based on the provided context, there is no specific information about an algorithm named ""V1"" being discussed or evaluated. The text focuses on various aspects of logistics optimization, including data preprocessing, conversion, distance matrix calculation, policy selection, and optimization algorithms like M. Dombek for FAZA 1 and VRP/TSP for FAZA 2. Without additional details about the specific algorithm ""V1,"" it is not possible to determine if it is good or not.",15.595537439000328
+qwen2.5-coder:7b-instruct,128,1024,3,33.86378755699843,1.0,0.0,"Based on the provided context, there is no explicit mention of an algorithm named ""V1"". The context discusses algorithms like M. Dombek for sequential grouping in Faza 1 and mentions VRP/TSP approaches for Faza 2 optimization. Without additional information about ""V1"" or its specific details, it's not possible to determine if it is a good algorithm or not based solely on the given context.",34.57899464029761
+qwen2.5-coder:3b-instruct,256,2048,2,7.651731571502751,0.5,0.0,"Based on the provided context, there is no specific mention of an algorithm named ""V1"" or any comparison to a previous version. Therefore, it's not possible to determine if ""V1"" is considered good based solely on the information given. The text focuses on discussing various routing constraints and algorithms for optimizing picker workflows in a warehouse setting, but does not provide details about comparing different versions of an algorithm.",11.489583175951703
+qwen2.5-coder:7b-instruct,128,2048,2,0.9189653589965019,0.0,0.0,No.,1.2479726610949
+qwen2.5-coder:3b-instruct,256,1024,2,6.9108987740000885,0.0,0.0,"Based on the provided context, there is no specific mention of an algorithm named V1. The text discusses various routing constraints and algorithms used in the project, but does not provide any information about a particular algorithm called V1. Therefore, it cannot be determined if V1 is good or bad based solely on this information.",10.777951160598969
+qwen2.5-coder:7b-instruct,128,1024,2,9.683552052996674,0.0,0.0,No.,17.899428913294468
+qwen2.5-coder:7b-instruct,256,2048,3,17.482106416497118,0.0,0.0,"No, V1 is not a good algorithm.",32.131971040948336
+qwen2.5-coder:3b-instruct,128,1024,2,181.0,0.0,1.0,,181.0
+qwen2.5-coder:3b-instruct,128,2048,2,181.0,0.0,1.0,,181.0
+qwen2.5-coder:3b-instruct,128,2048,3,181.0,0.0,1.0,,181.0
+qwen2.5-coder:3b-instruct,256,1024,3,181.0,0.0,1.0,,181.0
+qwen2.5-coder:3b-instruct,256,2048,3,181.0,0.0,1.0,,181.0
+qwen2.5-coder:7b-instruct,128,2048,3,601.0,0.0,1.0,,601.0
+qwen2.5-coder:7b-instruct,256,1024,2,601.0,0.0,1.0,,601.0
+qwen2.5-coder:7b-instruct,256,1024,3,601.0,0.0,1.0,,601.0
+qwen2.5-coder:7b-instruct,256,2048,2,601.0,0.0,1.0,,601.0

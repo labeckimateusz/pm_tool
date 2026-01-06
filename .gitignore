@@ -27,3 +27,5 @@ tmp/
 temp/
 *_temp.wav
 transcription_*.txt
+data/section_index.jsonl
+data/section_index.duckdb

@@ -1,0 +1,5 @@
+factor,effect_on_latency_s
+model,-18.650597685877074
+context_window,17.625500304499838
+max_tokens,19.123483658250734
+similarity_top_k,27.84641359287525

@@ -23,6 +23,11 @@ import time
 CONFIG_FILE = "app_config.json"
 DEFAULT_MODELS_PATH = os.path.join(os.getcwd(), "models")
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
+DEFAULT_KB_DOCS_ROOT = os.path.join(os.getcwd(), "ingest_temp", "docs")
+DEFAULT_KB_INDEX_PATH = os.path.join(os.getcwd(), "data", "section_index.jsonl")
+DEFAULT_KB_MIN_SCORE = 2.5
+DEFAULT_KB_MAX_SECTIONS = 5
+DEFAULT_KB_MAX_CHARS = 2400
 
 def load_config():
     """Load configuration from JSON file"""
@@ -30,7 +35,15 @@ def load_config():
         "models_path": DEFAULT_MODELS_PATH,
         "chat_enabled": True,
         "ollama_url": DEFAULT_OLLAMA_URL,
-        "db_enabled": True
+        "db_enabled": True,
+        "kb_enabled": False,
+        "kb_docs_root": DEFAULT_KB_DOCS_ROOT,
+        "kb_index_path": DEFAULT_KB_INDEX_PATH,
+        "kb_min_score": DEFAULT_KB_MIN_SCORE,
+        "kb_max_sections": DEFAULT_KB_MAX_SECTIONS,
+        "kb_max_chars": DEFAULT_KB_MAX_CHARS,
+        "kb_vector_fallback": False,
+        "kb_mode": "it",
     }
     if os.path.exists(CONFIG_FILE):
         try:
@@ -41,14 +54,35 @@ def load_config():
             pass
     return defaults
 
-def save_config(path, chat_enabled, ollama_url, db_enabled):
+def save_config(
+    path,
+    chat_enabled,
+    ollama_url,
+    db_enabled,
+    kb_enabled,
+    kb_docs_root,
+    kb_index_path,
+    kb_min_score,
+    kb_max_sections,
+    kb_max_chars,
+    kb_vector_fallback,
+    kb_mode,
+):
     """Save configuration to JSON file"""
     try:
         config = {
             "models_path": path,
             "chat_enabled": chat_enabled,
             "ollama_url": ollama_url,
-            "db_enabled": db_enabled
+            "db_enabled": db_enabled,
+            "kb_enabled": kb_enabled,
+            "kb_docs_root": kb_docs_root,
+            "kb_index_path": kb_index_path,
+            "kb_min_score": kb_min_score,
+            "kb_max_sections": kb_max_sections,
+            "kb_max_chars": kb_max_chars,
+            "kb_vector_fallback": kb_vector_fallback,
+            "kb_mode": kb_mode,
         }
         with open(CONFIG_FILE, 'w') as f:
             json.dump(config, f)
@@ -62,6 +96,7 @@ custom_cache = app_config["models_path"]
 
 # Import the chat module
 from chat_models_local import ChatInterface
+from rag_engine import RAGEngine
 
 # Suppress warnings
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
@@ -316,13 +351,29 @@ def main():
     if 'db' not in st.session_state:
         st.session_state.db = DBHandler(enabled=app_config.get("db_enabled", True))
 
+    # Initialize RAG Engine
+    if 'rag_engine' not in st.session_state:
+        st.session_state.rag_engine = RAGEngine()
+
     # Initialize chat interface in session state
     if 'chat_interface' not in st.session_state:
         #custom_cache = "C:\Users\mlabecki\OneDrive - Logwin AG\Local_LLM_app\models"
+        kb_config = {
+            "enabled": app_config.get("kb_enabled", False),
+            "docs_root": app_config.get("kb_docs_root", DEFAULT_KB_DOCS_ROOT),
+            "index_path": app_config.get("kb_index_path", DEFAULT_KB_INDEX_PATH),
+            "min_score": app_config.get("kb_min_score", DEFAULT_KB_MIN_SCORE),
+            "max_sections": app_config.get("kb_max_sections", DEFAULT_KB_MAX_SECTIONS),
+            "max_chars": app_config.get("kb_max_chars", DEFAULT_KB_MAX_CHARS),
+            "vector_fallback": app_config.get("kb_vector_fallback", False),
+            "mode": app_config.get("kb_mode", "it"),
+        }
         st.session_state.chat_interface = ChatInterface(
             cache_dir=custom_cache,
             ollama_url=app_config.get("ollama_url", DEFAULT_OLLAMA_URL),
-            enabled=app_config.get("chat_enabled", True)
+            enabled=app_config.get("chat_enabled", True),
+            rag_engine=st.session_state.rag_engine,
+            kb_config=kb_config,
         )  # MODIFY this line
 
     # Set up the sidebar
@@ -477,6 +528,71 @@ def main():
                     disabled=not chat_enabled_toggle,
                     help="Default is http://localhost:11434"
                 )
+
+                st.divider()
+                st.subheader("📚 Knowledge Base (Section Index)")
+
+                kb_enabled_toggle = st.checkbox(
+                    "Enable Knowledge Base Routing",
+                    value=app_config.get("kb_enabled", False),
+                    help="Use section metadata routing for algorithm/methods questions."
+                )
+
+                kb_docs_root_input = st.text_input(
+                    "Knowledge Base Docs Root",
+                    value=app_config.get("kb_docs_root", DEFAULT_KB_DOCS_ROOT),
+                    disabled=not kb_enabled_toggle,
+                    help="Root folder with markdown docs (can be external)."
+                )
+
+                kb_index_path_input = st.text_input(
+                    "Section Index Path",
+                    value=app_config.get("kb_index_path", DEFAULT_KB_INDEX_PATH),
+                    disabled=not kb_enabled_toggle,
+                    help="Path to data/section_index.jsonl built by build_section_index.py."
+                )
+
+                kb_mode_input = st.selectbox(
+                    "Knowledge Base Mode",
+                    options=["it", "user", "both"],
+                    index=["it", "user", "both"].index(app_config.get("kb_mode", "it")),
+                    disabled=not kb_enabled_toggle,
+                    help="Filter sections by mode metadata."
+                )
+
+                kb_min_score_input = st.number_input(
+                    "Routing Min Score",
+                    value=float(app_config.get("kb_min_score", DEFAULT_KB_MIN_SCORE)),
+                    min_value=0.0,
+                    max_value=50.0,
+                    step=0.5,
+                    disabled=not kb_enabled_toggle
+                )
+
+                kb_max_sections_input = st.number_input(
+                    "Max Sections",
+                    value=int(app_config.get("kb_max_sections", DEFAULT_KB_MAX_SECTIONS)),
+                    min_value=1,
+                    max_value=10,
+                    step=1,
+                    disabled=not kb_enabled_toggle
+                )
+
+                kb_max_chars_input = st.number_input(
+                    "Max Section Chars",
+                    value=int(app_config.get("kb_max_chars", DEFAULT_KB_MAX_CHARS)),
+                    min_value=200,
+                    max_value=4000,
+                    step=100,
+                    disabled=not kb_enabled_toggle
+                )
+
+                kb_vector_fallback_toggle = st.checkbox(
+                    "Enable Vector Fallback",
+                    value=app_config.get("kb_vector_fallback", False),
+                    disabled=not kb_enabled_toggle,
+                    help="Optional fallback to vector search (disabled by default)."
+                )
                 
                 st.divider()
                 st.subheader("📚 History Library (DuckDB)")
@@ -492,7 +608,20 @@ def main():
                 
                 if st.button("💾 Save Settings"):
                     if os.path.isdir(current_path) or not os.path.exists(current_path):
-                        if save_config(current_path, chat_enabled_toggle, ollama_url_input, db_enabled_toggle):
+                        if save_config(
+                            current_path,
+                            chat_enabled_toggle,
+                            ollama_url_input,
+                            db_enabled_toggle,
+                            kb_enabled_toggle,
+                            kb_docs_root_input,
+                            kb_index_path_input,
+                            float(kb_min_score_input),
+                            int(kb_max_sections_input),
+                            int(kb_max_chars_input),
+                            kb_vector_fallback_toggle,
+                            kb_mode_input,
+                        ):
                             st.success("Settings saved! Please restart the app to apply changes.")
                         else:
                             st.error("Failed to save settings.")
@@ -513,53 +642,64 @@ def main():
                     history_df = st.session_state.db.get_all_transcriptions()
                     
                     if not history_df.empty:
-                    # Format date for better readability
-                    history_df['created_at'] = pd.to_datetime(history_df['created_at']).dt.strftime('%Y-%m-%d %H:%M')
-                    
-                    # Display as dataframe/table
-                    st.dataframe(
-                        history_df, 
-                        column_config={
-                            "id": None, # Hide ID
-                            "filename": "Name",
-                            "created_at": "Date",
-                            "source_type": "Type"
-                        },
-                        hide_index=True,
-                        use_container_width=True
-                    )
-                    
-                    st.divider()
-                    
-                    # Load selection logic
-                    col_sel1, col_sel2 = st.columns([3, 1])
-                    with col_sel1:
-                        selected_id = st.selectbox(
-                            "Select a transcription to load into Chat:",
-                            options=history_df['id'].tolist(),
-                            format_func=lambda x: f"{history_df[history_df['id'] == x]['filename'].values[0]} ({history_df[history_df['id'] == x]['created_at'].values[0]})"
+                        # Format date for better readability
+                        history_df['created_at'] = pd.to_datetime(history_df['created_at']).dt.strftime('%Y-%m-%d %H:%M')
+                        
+                        # Display as dataframe/table
+                        st.dataframe(
+                            history_df, 
+                            column_config={
+                                "id": None, # Hide ID
+                                "filename": "Name",
+                                "created_at": "Date",
+                                "source_type": "Type"
+                            },
+                            hide_index=True,
+                            use_container_width=True
                         )
-                    
-                    col_h1, col_h2 = st.columns(2)
-                    with col_h1:
-                        if st.button("📂 Load to Chat Context"):
-                            content, filename = st.session_state.db.get_transcription_content(selected_id)
-                            if content:
-                                st.session_state.transcription = content
-                                st.session_state.source_filename = filename
-                                # Update chat context automatically
-                                st.session_state.chat_interface.set_context(content)
-                                st.success(f"Loaded '{filename}' into Chat!")
-                                
-                    with col_h2:
-                        if st.button("🗑️ Delete from DB"):
-                            if st.session_state.db.delete_transcription(selected_id):
-                                st.warning("Deleted!")
-                                st.rerun()
-                else:
-                    st.info("Library is empty. Process some files first!")
-            except Exception as e:
-                st.error(f"Error loading database: {str(e)}")
+                        
+                        st.divider()
+                        
+                        # Load selection logic
+                        col_sel1, col_sel2 = st.columns([3, 1])
+                        with col_sel1:
+                            selected_id = st.selectbox(
+                                "Select a transcription to load into Chat:",
+                                options=history_df['id'].tolist(),
+                                format_func=lambda x: f"{history_df[history_df['id'] == x]['filename'].values[0]} ({history_df[history_df['id'] == x]['created_at'].values[0]})"
+                            )
+                        
+                        col_h1, col_h2 = st.columns(2)
+                        with col_h1:
+                            if st.button("📂 Load to Chat Context"):
+                                content, filename = st.session_state.db.get_transcription_content(selected_id)
+                                if content:
+                                    st.session_state.transcription = content
+                                    st.session_state.source_filename = filename
+                                    
+                                    # RAG Handling
+                                    chunks_data = st.session_state.db.get_transcription_chunks(selected_id)
+                                    if not chunks_data and st.session_state.rag_engine:
+                                        with st.spinner("🧠 Generating vector embeddings for RAG..."):
+                                            chunks = st.session_state.rag_engine.chunk_text(content)
+                                            embeddings = st.session_state.rag_engine.generate_embeddings(chunks)
+                                            st.session_state.db.save_chunks(selected_id, chunks, embeddings)
+                                            chunks_data = st.session_state.db.get_transcription_chunks(selected_id)
+                                            st.toast("✅ Embeddings generated!")
+
+                                    # Update chat context automatically
+                                    st.session_state.chat_interface.set_context(content, chunks_data)
+                                    st.success(f"Loaded '{filename}' into Chat!")
+                                    
+                        with col_h2:
+                            if st.button("🗑️ Delete from DB"):
+                                if st.session_state.db.delete_transcription(selected_id):
+                                    st.warning("Deleted!")
+                                    st.rerun()
+                    else:
+                        st.info("Library is empty. Process some files first!")
+                except Exception as e:
+                    st.error(f"Error loading database: {str(e)}")
 
     # Main panel - FIXED LAYOUT
     st.title("🎙️ Enhanced Transcription Workspace")
@@ -775,12 +915,31 @@ def main():
                 with col_src1:
                     source_mode = st.radio(
                         "Context Source:",
-                        ["Current Transcription", "Upload Specific File"],
+                        ["Current Transcription", "Upload Specific File", "Knowledge Base (Section Index)"],
                         help="Choose whether to chat with the audio transcription or upload a separate document."
                     )
-                
+
                 with col_src2:
-                    if source_mode == "Upload Specific File":
+                    if source_mode == "Knowledge Base (Section Index)":
+                        st.session_state.chat_context_mode = "knowledge"
+                        kb_config = {
+                            "enabled": app_config.get("kb_enabled", False),
+                            "docs_root": app_config.get("kb_docs_root", DEFAULT_KB_DOCS_ROOT),
+                            "index_path": app_config.get("kb_index_path", DEFAULT_KB_INDEX_PATH),
+                            "min_score": app_config.get("kb_min_score", DEFAULT_KB_MIN_SCORE),
+                            "max_sections": app_config.get("kb_max_sections", DEFAULT_KB_MAX_SECTIONS),
+                            "max_chars": app_config.get("kb_max_chars", DEFAULT_KB_MAX_CHARS),
+                            "vector_fallback": app_config.get("kb_vector_fallback", False),
+                            "mode": app_config.get("kb_mode", "it"),
+                        }
+                        st.session_state.chat_interface.set_kb_config(kb_config)
+                        if not kb_config["enabled"]:
+                            st.warning("Knowledge base routing is disabled in System settings.")
+                        if not os.path.exists(kb_config["index_path"]):
+                            st.warning("Section index not found. Build it with build_section_index.py.")
+                        st.info("Docs root must match the root used when building the section index.")
+                    elif source_mode == "Upload Specific File":
+                        st.session_state.chat_context_mode = "upload"
                         chat_file = st.file_uploader(
                             "Upload document for chat (PDF, DOCX, TXT)", 
                             type=['pdf', 'docx', 'txt', 'csv', 'xlsx'],
@@ -797,6 +956,7 @@ def main():
                                     st.success(f"✅ Loaded: {chat_file.name}")
                     
                     else:
+                        st.session_state.chat_context_mode = "transcription"
                         # Logic for "Current Transcription"
                         st.info("Using content from the Transcription Editor tab.")
                         if st.button("🔄 Force Sync with Transcription"):

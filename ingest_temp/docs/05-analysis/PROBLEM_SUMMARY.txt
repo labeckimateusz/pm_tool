@@ -1,0 +1,121 @@
+================================================================================
+CRITICAL PROBLEM DISCOVERED - Session 2025-10-16 21:30
+================================================================================
+
+PROBLEM: Algorithm treats vertical levels (A1-A4) as HORIZONTAL positions
+
+TEST CASE: WW1 Row 11, first 5 modules
+VALIDATION SCRIPT: test_validation_row11.py
+
+================================================================================
+WHAT'S WRONG
+================================================================================
+
+Current algorithm output (INCORRECT):
+┌─────────────────────────────────────────────────────────────────────────┐
+│ Module 1:                                                               │
+│   - WW1-11-A1-000  -> 10-55cm      (place_nr=000, level=A1)            │
+│   - WW1-11-A2-000  -> 180-225cm    (place_nr=000, level=A2)            │
+│   - WW1-11-A4-000  -> 135-180cm    (place_nr=000, level=A4)            │
+│   - WW1-11-A0-000  -> 55-135cm     (place_nr=000, level=A0, pair)      │
+│   - WW1-11-A0-001  -> 55-135cm     (place_nr=001, level=A0, pair)      │
+│                                                                         │
+│ Module 2:                                                               │
+│   - WW1-11-A3-000  -> 10-55cm      (place_nr=000, level=A3)            │
+│   - WW1-11-A1-001  -> 145-190cm    (place_nr=001, level=A1)            │
+│   - ...                                                                 │
+└─────────────────────────────────────────────────────────────────────────┘
+
+❌ All levels with place_nr=000 are SPLIT across multiple modules
+❌ Each level has DIFFERENT CENTER_CM values
+❌ Algorithm counts each level as taking horizontal space
+
+================================================================================
+PHYSICAL REALITY
+================================================================================
+
+How cardboard columns actually look:
+        
+        COLUMN 1 (000)                COLUMN 2 (001)
+        ┌──────────┐                  ┌──────────┐
+        │ A4-000   │ ← 4th floor      │ A4-001   │
+        ├──────────┤                  ├──────────┤
+        │ A3-000   │ ← 3rd floor      │ A3-001   │
+        ├──────────┤                  ├──────────┤
+        │ A2-000   │ ← 2nd floor      │ A2-001   │
+        ├──────────┤                  ├──────────┤
+        │ A1-000   │ ← 1st floor      │ A1-001   │
+        ├──────────┼──────────────────┤
+        │ A0-000   │ A0-001 (PAIR)    │ ← Ground (pair)
+        └──────────┴──────────────────┘
+        [-------- 80cm total ---------]
+                     ↓
+    ════════════════════════════════════
+            FLOOR (picker walks here)
+    ════════════════════════════════════
+
+✅ All locations with place_nr=000 share SAME horizontal position
+✅ All locations with place_nr=001 share SAME horizontal position  
+✅ Both columns together = 1 pallet = 80cm (not 5×45cm = 225cm!)
+
+================================================================================
+ROOT CAUSE
+================================================================================
+
+File: liewood_wave_optimizer/data/converters.py
+Method: convert_layout_operations_to_main() (lines 267-552)
+
+The algorithm processes ALL levels sequentially:
+  for location in sorted_by_place_nr:
+      current_position += width  # ← WRONG! Adds space for EVERY level
+
+Should only add space for ground-level positions (A0 pairs, A pallets)
+
+================================================================================
+ARCHITECTURAL DECISION NEEDED
+================================================================================
+
+OPTION A: Filter out A1-A4 (like B+ levels) ✅ RECOMMENDED
+  - layout_main = ground-level positions for picker routing
+  - Picker walks on floor, picks from A0 (cardboard) or A (pallet)
+  - A1-A4 are vertical picks from same ground position
+  - Simple: 1 filter line added
+  - Row 11: 366 → ~73 locations
+
+OPTION B: Keep A1-A4 but group vertically
+  - All levels with same PLACE_NR share horizontal position
+  - Complex: major algorithm rewrite needed
+  - Unclear if needed for route optimization
+
+================================================================================
+DOCUMENTS CREATED
+================================================================================
+
+1. SESSION_NOTES.md
+   - Updated with problem description
+   - Status: ⚠️ CRITICAL PROBLEM
+   - Next steps defined
+
+2. VERTICAL_LEVELS_PROBLEM.md (NEW)
+   - Detailed analysis
+   - Both options explained
+   - Implementation proposals
+   - Validation plan
+
+3. test_validation_row11.py
+   - Test script showing the problem
+   - Run: python3 test_validation_row11.py
+
+================================================================================
+NEXT SESSION
+================================================================================
+
+1. User decides: Option A or Option B?
+2. Implement chosen solution
+3. Validate on row 11
+4. Validate on full dataset
+5. Update documentation
+
+================================================================================
+Last updated: 2025-10-16 21:30
+================================================================================

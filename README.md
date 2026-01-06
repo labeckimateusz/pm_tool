@@ -73,6 +73,32 @@ By default, models are stored in a `models/` directory within the project. You c
 - Useful if you want to store 5GB+ of models on a different drive.
 - Settings are saved to `app_config.json`.
 
+## 📚 Section Index (Algorithms & Methods)
+
+This repo includes a deterministic section index for knowledge-base routing (metadata first, vector fallback optional).
+
+Build the index from the local docs:
+
+```bash
+python build_section_index.py --docs-root ingest_temp/docs --output data/section_index.jsonl
+```
+
+Build the index from the picker_optimization docs (external knowledge base):
+
+```bash
+python build_section_index.py --docs-root /home/mateusz-labecki/programowanie/picker_optimization/docs --output data/section_index.jsonl
+```
+
+Query routing locally:
+
+```bash
+python query_section_index.py --query "routing algorithm constraints" --top-k 3 --open
+```
+
+Enable in chat:
+- Go to **System → Knowledge Base (Section Index)** and set docs root + index path.
+- In **Chat with Content**, choose **Knowledge Base (Section Index)** as context source.
+
 ## 🖥️ Hardware Requirements
 
 - **CPU Mode**: Works on modern CPUs. Real-time factor is approx 1:1 for the Large model (1 hour audio takes ~1 hour to process).

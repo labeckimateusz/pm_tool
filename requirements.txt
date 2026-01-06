@@ -6,6 +6,7 @@ langchain
 torch>=2.0.0
 transformers>=4.34.0
 torchaudio
+sentence-transformers>=2.2.2
 
 # Data Processing
 pandas>=2.1.1
@@ -28,3 +29,4 @@ youtube-transcript-api
 # API & Configuration
 python-dotenv>=1.0.0
 requests>=2.31.0
+pytest>=7.0.0

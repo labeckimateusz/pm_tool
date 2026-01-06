@@ -40,6 +40,16 @@ class DBHandler:
                     tags VARCHAR
                 );
                 CREATE SEQUENCE IF NOT EXISTS seq_trans_id START 1;
+                
+                CREATE TABLE IF NOT EXISTS transcription_chunks (
+                    id INTEGER PRIMARY KEY,
+                    transcription_id INTEGER,
+                    chunk_index INTEGER,
+                    content TEXT,
+                    embedding BLOB,
+                    FOREIGN KEY(transcription_id) REFERENCES transcriptions(id)
+                );
+                CREATE SEQUENCE IF NOT EXISTS seq_chunk_id START 1;
             """)
             con.close()
         except Exception as e:
@@ -52,14 +62,71 @@ class DBHandler:
         con = self.get_connection()
         try:
             timestamp = datetime.now()
-            con.execute("""
+            # Insert and get the ID
+            result = con.execute("""
                 INSERT INTO transcriptions (id, filename, content, created_at, source_type, tags)
                 VALUES (nextval('seq_trans_id'), ?, ?, ?, ?, ?)
-            """, (filename, content, timestamp, source_type, tags))
-            return True
+                RETURNING id
+            """, (filename, content, timestamp, source_type, tags)).fetchone()
+            
+            return result[0] if result else False
         except Exception as e:
             print(f"Error saving to DB: {e}")
             return False
+        finally:
+            if con: con.close()
+
+    def save_chunks(self, transcription_id, chunks, embeddings):
+        """Save chunks and embeddings for a transcription"""
+        if not self.enabled: return False
+        
+        con = self.get_connection()
+        try:
+            # Prepare data
+            data = []
+            import numpy as np
+            for i, (chunk, emb) in enumerate(zip(chunks, embeddings)):
+                # Convert numpy array to bytes
+                emb_bytes = emb.tobytes()
+                data.append((transcription_id, i, chunk, emb_bytes))
+            
+            con.executemany("""
+                INSERT INTO transcription_chunks (id, transcription_id, chunk_index, content, embedding)
+                VALUES (nextval('seq_chunk_id'), ?, ?, ?, ?)
+            """, data)
+            return True
+        except Exception as e:
+            print(f"Error saving chunks: {e}")
+            return False
+        finally:
+            if con: con.close()
+
+    def get_transcription_chunks(self, trans_id):
+        """Get all chunks and embeddings for a transcription"""
+        if not self.enabled: return []
+        
+        con = self.get_connection()
+        try:
+            results = con.execute("""
+                SELECT content, embedding FROM transcription_chunks 
+                WHERE transcription_id = ? 
+                ORDER BY chunk_index
+            """, (trans_id,)).fetchall()
+            
+            chunks_data = []
+            import numpy as np
+            for content, emb_bytes in results:
+                # Convert bytes back to numpy array
+                # Assuming float32, length depends on model (384 for MiniLM)
+                embedding = np.frombuffer(emb_bytes, dtype=np.float32)
+                chunks_data.append({
+                    'content': content,
+                    'embedding': embedding
+                })
+            return chunks_data
+        except Exception as e:
+            print(f"Error fetching chunks: {e}")
+            return []
         finally:
             if con: con.close()
 
